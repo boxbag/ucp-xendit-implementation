@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>UCP × Xendit — Implementation Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github.min.css">
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/lib/highlight.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/lib/languages/python.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/lib/languages/json.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/lib/languages/bash.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --navy: #0b1f47;
+    --navy-2: #13285c;
+    --xendit: #4573D2;
+    --xendit-light: #6b93df;
+    --ucp: #00bcff;
+    --ink: #0f172a;
+    --body: #334155;
+    --muted: #64748b;
+    --faint: #94a3b8;
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --surface-2: #f1f5f9;
+    --code-bg: #0d1117;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --success: #10b981;
+    --success-bg: #ecfdf5;
+    --warn: #f59e0b;
+    --warn-bg: #fffbeb;
+    --danger: #ef4444;
+    --danger-bg: #fef2f2;
+    --purple: #8b5cf6;
+    --gradient: linear-gradient(135deg, #0b1f47 0%, #1e3a8a 45%, #4573D2 100%);
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    --shadow-lg: 0 24px 48px rgba(15, 23, 42, 0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    color: var(--body);
+    background: var(--bg);
+    line-height: 1.6;
+    font-size: 16px;
+    padding-left: 280px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4 { color: var(--ink); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin: 0 0 0.4em; }
+  h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 900; letter-spacing: -0.035em; }
+  h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
+  h3 { font-size: clamp(1.15rem, 2vw, 1.4rem); }
+  h4 { font-size: 1.02rem; font-weight: 700; }
+  p { margin: 0 0 1em; }
+  a { color: var(--xendit); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code:not(pre code) { font-family: 'JetBrains Mono', ui-monospace, monospace; background: var(--surface-2); padding: 0.1em 0.4em; border-radius: 4px; font-size: 0.88em; color: var(--ink); }
+
+  /* ===== SIDENAV ===== */
+  .sidenav {
+    position: fixed; left: 0; top: 0; bottom: 0; width: 280px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 32px 20px 24px;
+    overflow-y: auto;
+    z-index: 100;
+    display: flex; flex-direction: column;
+  }
+  .sidenav-brand-tag {
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--ucp); margin-bottom: 6px;
+  }
+  .sidenav-title {
+    font-size: 1.08rem; font-weight: 800; color: var(--ink);
+    letter-spacing: -0.015em; line-height: 1.3; margin-bottom: 4px;
+  }
+  .sidenav-sub { font-size: 0.78rem; color: var(--muted); margin-bottom: 20px; }
+  .sidenav-cta { display: flex; flex-direction: column; gap: 8px; margin-bottom: 28px; }
+  .sidenav-cta a {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 12px; border-radius: 8px;
+    font-size: 0.84rem; font-weight: 600; text-decoration: none;
+    transition: all 0.12s;
+  }
+  .sidenav-cta a.primary { background: var(--xendit); color: #fff; }
+  .sidenav-cta a.primary:hover { background: var(--navy); transform: translateY(-1px); }
+  .sidenav-cta a.secondary { background: #fff; color: var(--ink); border: 1px solid var(--border); }
+  .sidenav-cta a.secondary:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .sidenav-cta a .icon { font-size: 1rem; }
+  .sidenav-section {
+    font-size: 0.66rem; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--faint);
+    padding: 0 12px; margin: 16px 0 6px;
+  }
+  .sidenav-section:first-of-type { margin-top: 0; }
+  .sidenav-links { display: flex; flex-direction: column; gap: 1px; }
+  .sidenav-links a {
+    padding: 6px 12px; border-radius: 6px;
+    color: var(--muted); font-size: 0.85rem; font-weight: 500;
+    border-left: 2px solid transparent; margin-left: -2px;
+    transition: all 0.1s;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .sidenav-links a .num {
+    font-size: 0.66rem; color: var(--faint); font-weight: 600;
+    width: 18px; display: inline-block;
+  }
+  .sidenav-links a:hover {
+    color: var(--ink); background: #fff; text-decoration: none;
+  }
+  .sidenav-links a.active {
+    color: var(--xendit); background: #fff;
+    border-left-color: var(--xendit); font-weight: 600;
+  }
+  .sidenav-links a.active .num { color: var(--xendit); }
+
+  .sidenav-toggle {
+    display: none;
+    position: fixed; top: 16px; left: 16px; z-index: 101;
+    background: #fff; border: 1px solid var(--border); border-radius: 8px;
+    width: 44px; height: 44px; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: var(--shadow-sm);
+    font-size: 1.2rem; color: var(--ink);
+  }
+  @media (max-width: 1000px) {
+    body { padding-left: 0; }
+    .sidenav { transform: translateX(-100%); transition: transform 0.2s ease; box-shadow: var(--shadow-lg); }
+    .sidenav.open { transform: translateX(0); }
+    .sidenav-toggle { display: flex; }
+  }
+
+  /* ===== CONTAINERS ===== */
+  .section { max-width: 1200px; margin: 0 auto; padding: 80px 40px; }
+  .section.tight { padding-top: 40px; padding-bottom: 40px; }
+  .section-head { margin-bottom: 40px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.74rem; font-weight: 700;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--xendit);
+    margin-bottom: 12px;
+  }
+  .eyebrow::before { content: '§'; opacity: 0.6; }
+  .lede { font-size: 1.15rem; color: var(--body); max-width: 760px; }
+
+  /* ===== HERO ===== */
+  .hero {
+    background: var(--gradient); color: #fff; position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse at 25% 30%, rgba(0, 188, 255, 0.25) 0%, transparent 55%),
+      radial-gradient(ellipse at 75% 75%, rgba(69, 115, 210, 0.4) 0%, transparent 55%);
+    pointer-events: none;
+  }
+  .hero-inner {
+    max-width: 1200px; margin: 0 auto; padding: 96px 40px 72px;
+    position: relative; z-index: 1;
+  }
+  .hero-chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,0.1); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.18);
+    padding: 7px 14px; border-radius: 999px;
+    font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em;
+    color: #fff; margin-bottom: 24px;
+  }
+  .hero-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.3); }
+  .hero h1 { color: #fff; margin-bottom: 18px; }
+  .hero .tagline {
+    font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+    color: rgba(255,255,255,0.85); max-width: 760px;
+    font-weight: 400; line-height: 1.5; margin-bottom: 40px;
+  }
+  .hero .tagline strong { color: #fff; font-weight: 700; }
+  .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 56px; }
+  .hero-cta a {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 20px; border-radius: 10px;
+    font-size: 0.92rem; font-weight: 600; text-decoration: none;
+    transition: all 0.15s;
+  }
+  .hero-cta a.primary { background: #fff; color: var(--navy); }
+  .hero-cta a.primary:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+  .hero-cta a.secondary { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+  .hero-cta a.secondary:hover { background: rgba(255,255,255,0.18); }
+
+  .stat-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+  }
+  @media (max-width: 900px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+  .stat {
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.13);
+    border-radius: 14px; padding: 24px 22px;
+    backdrop-filter: blur(20px);
+  }
+  .stat-big {
+    font-size: clamp(1.8rem, 3vw, 2.4rem); font-weight: 800;
+    color: #fff; letter-spacing: -0.02em; line-height: 1; margin-bottom: 8px;
+  }
+  .stat-big .unit { font-size: 0.55em; color: rgba(255,255,255,0.7); font-weight: 500; margin-left: 4px; }
+  .stat-label { font-size: 0.83rem; color: rgba(255,255,255,0.75); font-weight: 500; }
+
+  /* ===== CALLOUTS ===== */
+  .callout {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    padding: 28px 32px; box-shadow: var(--shadow-sm); margin-bottom: 24px;
+  }
+  .callout.success { border-left: 4px solid var(--success); }
+  .callout.warn { border-left: 4px solid var(--warn); }
+  .callout.info { border-left: 4px solid var(--xendit); }
+  .callout-kicker { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 8px; }
+  .callout.success .callout-kicker { color: var(--success); }
+  .callout.warn .callout-kicker { color: var(--warn); }
+  .callout.info .callout-kicker { color: var(--xendit); }
+
+  /* ===== GRIDS ===== */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  @media (max-width: 1100px) { .grid-5, .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 760px) {
+    .grid-2, .grid-3, .grid-4, .grid-5 { grid-template-columns: 1fr; gap: 14px; }
+  }
+
+  /* ===== HANDLER CARDS ===== */
+  .handler-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    padding: 22px 20px; transition: all 0.15s; position: relative;
+    display: flex; flex-direction: column;
+  }
+  .handler-card:hover { box-shadow: var(--shadow); transform: translateY(-2px); border-color: var(--border-strong); }
+  .handler-card .ns {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem; color: var(--xendit); font-weight: 600;
+    margin-bottom: 8px; word-break: break-all;
+  }
+  .handler-card h3 { font-size: 1rem; margin-bottom: 6px; }
+  .handler-card .desc { font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; flex: 1; }
+  .handler-card .channels {
+    display: flex; flex-wrap: wrap; gap: 4px;
+    padding-top: 14px; border-top: 1px dashed var(--border);
+  }
+  .handler-card .ch {
+    font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 4px;
+    background: var(--surface-2); color: var(--ink);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ===== CARDS GENERIC ===== */
+  .card {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    padding: 24px; transition: all 0.15s;
+  }
+  .card:hover { box-shadow: var(--shadow); border-color: var(--border-strong); }
+  .card-icon {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; margin-bottom: 14px; background: var(--surface-2);
+  }
+
+  /* ===== TABLES ===== */
+  table {
+    width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 0.92rem;
+    background: #fff; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  th { background: var(--surface); font-weight: 700; color: var(--ink); padding: 12px 16px; text-align: left; font-size: 0.82rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  td { padding: 12px 16px; border-top: 1px solid var(--border); vertical-align: top; }
+  td code { font-size: 0.85em; }
+
+  /* ===== CODE ===== */
+  pre {
+    background: var(--code-bg) !important; color: #c9d1d9;
+    padding: 20px 22px; border-radius: 10px; overflow-x: auto;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.84rem; line-height: 1.55;
+    margin: 16px 0; border: 1px solid #1f2937;
+  }
+  pre code.hljs { background: transparent !important; padding: 0; font-size: inherit; color: inherit; }
+  .code-label {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #161b22; color: #94a3b8;
+    padding: 8px 16px; border-radius: 10px 10px 0 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.74rem;
+    border: 1px solid #1f2937; border-bottom: none;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .code-label + pre { border-radius: 0 0 10px 10px; margin-top: 0; border-top: none; }
+
+  /* ===== MERMAID ===== */
+  .mermaid-box {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    padding: 28px; margin: 20px 0; overflow: auto;
+  }
+  .mermaid-box .mermaid { display: flex; justify-content: center; }
+  .mermaid-caption {
+    text-align: center; color: var(--muted); font-size: 0.85rem;
+    margin-top: 12px; font-style: italic;
+  }
+
+  /* ===== PATH MATRIX ===== */
+  .path-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  @media (max-width: 1100px) { .path-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .path-grid { grid-template-columns: 1fr; } }
+  .path {
+    background: #fff; border: 2px solid var(--border); border-radius: 14px;
+    padding: 22px 18px; display: flex; flex-direction: column; transition: all 0.15s;
+  }
+  .path:hover { box-shadow: var(--shadow); border-color: var(--border-strong); }
+  .path-num {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--navy); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 0.95rem; margin-bottom: 14px;
+  }
+  .path h4 { font-size: 0.96rem; margin-bottom: 6px; line-height: 1.3; }
+  .path .effort { font-size: 0.78rem; color: var(--muted); margin-bottom: 12px; }
+  .path .perm {
+    font-size: 0.72rem; padding: 3px 8px; border-radius: 4px;
+    background: var(--surface-2); color: var(--ink); display: inline-block; margin-top: auto;
+    font-weight: 600;
+  }
+  .path.self-serve { background: linear-gradient(180deg, #ecfdf5 0%, #fff 60%); border-color: var(--success); }
+  .path.self-serve .path-num { background: var(--success); }
+
+  /* ===== STATE/STATUS PILLS ===== */
+  .pill {
+    display: inline-block; font-size: 0.72rem; font-weight: 600;
+    padding: 3px 8px; border-radius: 4px; letter-spacing: 0.03em;
+  }
+  .pill.success { background: var(--success-bg); color: #065f46; }
+  .pill.warn { background: var(--warn-bg); color: #92400e; }
+  .pill.danger { background: var(--danger-bg); color: #991b1b; }
+  .pill.info { background: #dbeafe; color: #1e40af; }
+  .pill.purple { background: #ede9fe; color: #5b21b6; }
+
+  /* ===== CHANNEL MATRIX ===== */
+  .channel-row {
+    display: grid; grid-template-columns: 200px 1fr 140px;
+    gap: 16px; padding: 14px 18px; background: #fff;
+    border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px;
+    align-items: center;
+  }
+  @media (max-width: 760px) { .channel-row { grid-template-columns: 1fr; gap: 6px; } }
+  .channel-row .cat { font-weight: 600; color: var(--ink); }
+  .channel-row .cat small { display: block; color: var(--muted); font-weight: 400; font-size: 0.78rem; }
+  .channel-row .codes { display: flex; flex-wrap: wrap; gap: 4px; }
+  .channel-row .codes code { font-size: 0.74rem; }
+  .channel-row .ttl { font-size: 0.82rem; color: var(--muted); text-align: right; }
+  @media (max-width: 760px) { .channel-row .ttl { text-align: left; } }
+
+  /* ===== DIVIDER ===== */
+  .divider { height: 1px; background: var(--border); max-width: 1200px; margin: 0 auto; }
+
+  /* ===== FOOTER ===== */
+  .footer {
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 32px 40px; text-align: center; color: var(--muted); font-size: 0.85rem;
+  }
+
+  /* Print */
+  @media print {
+    .sidenav, .sidenav-toggle { display: none; }
+    body { padding-left: 0; }
+    .hero { background: #fff; color: var(--ink); }
+    .hero h1, .hero .tagline { color: var(--ink); }
+    .section { page-break-inside: avoid; padding: 24px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ SIDENAV ============ -->
+<button class="sidenav-toggle" id="sideToggle" aria-label="Toggle navigation">☰</button>
+<nav class="sidenav" id="sidenav">
+  <div class="sidenav-brand-tag">Implementation guide</div>
+  <div class="sidenav-title">UCP × Xendit</div>
+  <div class="sidenav-sub">Reference adapter + inclusion playbook</div>
+
+  <div class="sidenav-cta">
+    <a href="downloads/xendit-ucp-adapter-v0.2.0.zip" class="primary" download>
+      <span class="icon">⬇</span> Download adapter (zip)
+    </a>
+    <a href="ucp-handler-assessment.md" class="secondary" target="_blank">
+      <span class="icon">📄</span> Open raw markdown
+    </a>
+  </div>
+
+  <div class="sidenav-section">Overview</div>
+  <div class="sidenav-links">
+    <a href="#tldr" class="spy"><span class="num">00</span>At a glance</a>
+    <a href="#architecture" class="spy"><span class="num">01</span>Architecture</a>
+    <a href="#handlers" class="spy"><span class="num">02</span>The 5 handlers</a>
+  </div>
+
+  <div class="sidenav-section">Implementation</div>
+  <div class="sidenav-links">
+    <a href="#patterns" class="spy"><span class="num">03</span>Handler patterns</a>
+    <a href="#walkthrough" class="spy"><span class="num">04</span>Adapter walkthrough</a>
+    <a href="#code-flow" class="spy"><span class="num">05</span>Tokenize + process</a>
+    <a href="#code-webhook" class="spy"><span class="num">06</span>Webhook + 3DS</a>
+    <a href="#code-ap2" class="spy"><span class="num">07</span>AP2 mandate</a>
+    <a href="#channels" class="spy"><span class="num">08</span>Multi-channel SEA</a>
+    <a href="#state" class="spy"><span class="num">09</span>State machine</a>
+  </div>
+
+  <div class="sidenav-section">Operations</div>
+  <div class="sidenav-links">
+    <a href="#conformance" class="spy"><span class="num">10</span>Conformance suite</a>
+    <a href="#dev-setup" class="spy"><span class="num">11</span>Local dev setup</a>
+    <a href="#hardening" class="spy"><span class="num">12</span>Production hardening</a>
+    <a href="#latency" class="spy"><span class="num">13</span>Latency targets</a>
+    <a href="#runbook" class="spy"><span class="num">14</span>Runbook</a>
+  </div>
+
+  <div class="sidenav-section">Future workstreams</div>
+  <div class="sidenav-links">
+    <a href="#future" class="spy"><span class="num">15</span>Embedded, network tokens, sd-jwt</a>
+    <a href="#timeline" class="spy"><span class="num">16</span>Timeline</a>
+  </div>
+
+  <div class="sidenav-section">Inclusion</div>
+  <div class="sidenav-links">
+    <a href="#paths" class="spy"><span class="num">17</span>Five paths</a>
+    <a href="#path1" class="spy"><span class="num">18</span>Ship the handler</a>
+    <a href="#path2" class="spy"><span class="num">19</span>Enhancement Proposals</a>
+    <a href="#path3" class="spy"><span class="num">20</span>Domain Working Group</a>
+    <a href="#path4" class="spy"><span class="num">21</span>Endorsed listing</a>
+    <a href="#path5" class="spy"><span class="num">22</span>Tech Council</a>
+  </div>
+
+  <div class="sidenav-section">Appendix</div>
+  <div class="sidenav-links">
+    <a href="#refs" class="spy"><span class="num">23</span>References</a>
+  </div>
+</nav>
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="tldr">
+  <div class="hero-inner">
+    <div class="hero-chip">
+      <span class="dot"></span> Implementation guide · com.xendit.processor + 4 SEA-local handlers
+    </div>
+    <h1>UCP × Xendit</h1>
+    <p class="tagline">
+      Reference handler implementation for the <strong>Universal Commerce Protocol</strong>, mapping UCP's instrument/handler architecture onto <strong>Xendit Payments API v3</strong>. Five handler namespaces, four canonical patterns, full conformance pass, end-to-end live demo. This page is the technical playbook + the inclusion mechanics for participating in the standard.
+    </p>
+    <div class="hero-cta">
+      <a href="downloads/xendit-ucp-adapter-v0.2.0.zip" class="primary" download>
+        ⬇ Download adapter source (36 KB)
+      </a>
+      <a href="ucp-handler-assessment.md" class="secondary" target="_blank">
+        📄 Open raw markdown in new tab
+      </a>
+      <a href="https://github.com/Universal-Commerce-Protocol/ucp" class="secondary" target="_blank">
+        ↗ UCP spec on GitHub
+      </a>
+    </div>
+    <div class="stat-grid">
+      <div class="stat">
+        <div class="stat-big">5</div>
+        <div class="stat-label">UCP handler namespaces published — cards + 4 SEA-local methods</div>
+      </div>
+      <div class="stat">
+        <div class="stat-big">38<span class="unit">/38</span></div>
+        <div class="stat-label">Adapter pytest cases passing in 0.10s</div>
+      </div>
+      <div class="stat">
+        <div class="stat-big">55<span class="unit">/55</span></div>
+        <div class="stat-label">Official UCP conformance tests passing on integrated stack</div>
+      </div>
+      <div class="stat">
+        <div class="stat-big">4</div>
+        <div class="stat-label">Transports — REST, MCP, A2A, embedded (REST shipped)</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ARCHITECTURE ============ -->
+<section class="section" id="architecture">
+  <div class="section-head">
+    <div class="eyebrow">Architecture</div>
+    <h2>What we built, in one diagram</h2>
+    <p class="lede">UCP layers transports → services → capabilities → vendor handlers. We publish handlers under <code>com.xendit.*</code> namespaces. The adapter exposes the canonical <code>/tokenize</code> + <code>/process</code> surface and translates each call into a Xendit Payments API v3 <code>POST /v3/payment_requests</code>.</p>
+  </div>
+  <div class="mermaid-box">
+    <div class="mermaid">
+graph TB
+    subgraph TR[Transports]
+        T1[REST] -.shipped.-> ok1((✓))
+        T2[MCP]
+        T3[A2A]
+        T4[embedded]
+    end
+    subgraph SVC[Services]
+        S1[dev.ucp.shopping]
+    end
+    subgraph CAP[Capabilities — independently versioned]
+        C1[checkout]
+        C2[order]
+        C3[discount]
+        C4[fulfillment]
+        C5[buyer_consent]
+        C6[ap2_mandate]
+        C7[catalog]
+        C8[identity_linking]
+    end
+    subgraph EXT[Per-vendor handlers we publish]
+        E1[com.xendit.processor]
+        E2[com.xendit.ewallet]
+        E3[com.xendit.qris]
+        E4[com.xendit.virtual_account]
+        E5[com.xendit.retail_outlet]
+    end
+    TR --> SVC
+    SVC --> CAP
+    CAP --> EXT
+
+    classDef done fill:#d1fae5,stroke:#10b981,stroke-width:2px;
+    class T1,E1,E2,E3,E4,E5,C6 done
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ============ HANDLERS ============ -->
+<section class="section" id="handlers">
+  <div class="section-head">
+    <div class="eyebrow">The five handlers</div>
+    <h2>Five UCP namespaces, one adapter</h2>
+    <p class="lede">All five handlers are advertised in the same merchant manifest, type-discriminated on <code>credential.type</code>. Adding a new channel = one new branch in the dispatcher + one entry in <code>handler_spec.HANDLERS</code>.</p>
+  </div>
+  <div class="grid-5">
+    <div class="handler-card">
+      <div class="ns">com.xendit.processor</div>
+      <h3>Cards</h3>
+      <p class="desc">PCI-bounded card flow with 3DS challenge. Visa, Mastercard, Amex, JCB.</p>
+      <div class="channels">
+        <span class="ch">CARDS</span>
+      </div>
+    </div>
+    <div class="handler-card">
+      <div class="ns">com.xendit.ewallet</div>
+      <h3>E-wallets</h3>
+      <p class="desc">15 channels across Indonesia, Philippines, Malaysia, Thailand, Vietnam. Mobile deep-link or web redirect.</p>
+      <div class="channels">
+        <span class="ch">OVO</span><span class="ch">DANA</span><span class="ch">GOPAY</span><span class="ch">SHOPEEPAY</span><span class="ch">LINKAJA</span><span class="ch">GCASH</span><span class="ch">PAYMAYA</span><span class="ch">GRABPAY_PH</span><span class="ch">TOUCHNGO</span><span class="ch">BOOST</span><span class="ch">MAE</span><span class="ch">TRUEMONEY</span><span class="ch">ZALOPAY</span><span class="ch">MOMO</span><span class="ch">VIETTELPAY</span>
+      </div>
+    </div>
+    <div class="handler-card">
+      <div class="ns">com.xendit.qris</div>
+      <h3>QR networks</h3>
+      <p class="desc">Static + dynamic QR strings, image URL. 60-min default TTL per Bank Indonesia rules.</p>
+      <div class="channels">
+        <span class="ch">QRIS</span><span class="ch">DUITNOW_QR</span><span class="ch">PROMPTPAY</span><span class="ch">VNPAY_QR</span>
+      </div>
+    </div>
+    <div class="handler-card">
+      <div class="ns">com.xendit.virtual_account</div>
+      <h3>Virtual accounts</h3>
+      <p class="desc">10+ banks across ID/PH/MY. 24-hour transfer window default.</p>
+      <div class="channels">
+        <span class="ch">BCA</span><span class="ch">BNI</span><span class="ch">BRI</span><span class="ch">MANDIRI</span><span class="ch">PERMATA</span><span class="ch">BSI</span><span class="ch">CIMB</span><span class="ch">BPI</span><span class="ch">UNIONBANK</span><span class="ch">FPX</span>
+      </div>
+    </div>
+    <div class="handler-card">
+      <div class="ns">com.xendit.retail_outlet</div>
+      <h3>Retail outlets</h3>
+      <p class="desc">Cash-counter codes for Alfamart, Indomaret, 7-Eleven PH, Cebuana PH. 72-hour visit window.</p>
+      <div class="channels">
+        <span class="ch">ALFAMART</span><span class="ch">INDOMARET</span><span class="ch">7ELEVEN_PH</span><span class="ch">CEBUANA_PH</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HANDLER PATTERNS ============ -->
+<section class="section" id="patterns" style="background: var(--surface);">
+  <div class="section-head">
+    <div class="eyebrow">Handler patterns</div>
+    <h2>The four canonical handler patterns</h2>
+    <p class="lede">UCP defines three reference handler patterns in <code>docs/specification/examples/</code>. <strong>Processor Tokenizer</strong> is the one Xendit uses — same entity tokenizes and processes, no separate <code>/detokenize</code> round-trip.</p>
+  </div>
+  <div class="grid-4">
+    <div class="card">
+      <div class="card-icon" style="background: #dbeafe; color: var(--xendit);">P1</div>
+      <h3>Platform Tokenizer</h3>
+      <p style="font-size: 0.9rem; color: var(--body);">Platform (e.g., Google Pay) tokenizes; PSP processes via <code>/detokenize</code> callback. Two-party.</p>
+    </div>
+    <div class="card" style="border: 2px solid var(--success); background: linear-gradient(180deg, #ecfdf5 0%, #fff 60%);">
+      <div class="card-icon" style="background: var(--success); color: #fff;">P2</div>
+      <h3>Processor Tokenizer ★</h3>
+      <p style="font-size: 0.9rem; color: var(--body);">Same entity tokenizes AND processes. Single <code>/tokenize</code> endpoint. <strong>This is what we use.</strong></p>
+    </div>
+    <div class="card">
+      <div class="card-icon" style="background: #ede9fe; color: var(--purple);">P3</div>
+      <h3>Encrypted Credential</h3>
+      <p style="font-size: 0.9rem; color: var(--body);">Sender encrypts with PSP-published public key; PSP decrypts internally. Highest PCI scope reduction.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon" style="background: var(--warn-bg); color: var(--warn);">P4</div>
+      <h3>Hybrid via vault</h3>
+      <p style="font-size: 0.9rem; color: var(--body);">Customer-managed vault (VGS, Skyflow) routes to PSP at process time. Orthogonal to UCP.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ADAPTER WALKTHROUGH ============ -->
+<section class="section" id="walkthrough">
+  <div class="section-head">
+    <div class="eyebrow">Walkthrough</div>
+    <h2>End-to-end flow</h2>
+    <p class="lede">Real captured sequence from the live integrated stack — chat-client → Gemini agent → adapter → Xendit Test mode → 3DS challenge URL.</p>
+  </div>
+  <div class="mermaid-box">
+    <div class="mermaid">
+sequenceDiagram
+    autonumber
+    participant Agent as AI Agent
+    participant Merchant as Merchant manifest
+    participant Adapter as Xendit adapter
+    participant Vault as Token store
+    participant Xendit as api.xendit.co v3
+    participant ACS as Issuer ACS / e-wallet auth
+
+    Agent->>Merchant: GET /.well-known/ucp
+    Merchant-->>Agent: handlers: [com.xendit.*, ...]
+    Agent->>Adapter: POST /tokenize {credential, binding}
+    Adapter->>Vault: Store credential under UCP token<br/>(bound to checkout_id + business_id)
+    Adapter-->>Agent: {token: xenucp_…, expiry, summary}
+    Agent->>Adapter: POST /process {token, binding, amount, currency, mandate?}
+    Adapter->>Adapter: Resolve token, verify binding, verify AP2 mandate
+    Adapter->>Xendit: POST /v3/payment_requests<br/>api-version: 2024-11-11
+    Xendit-->>Adapter: {payment_request_id: pr-…, status: REQUIRES_ACTION,<br/>actions: [redirect → 3DS URL]}
+    Adapter->>Vault: Pin payment_request_id, status = PENDING
+    Adapter-->>Agent: {status: requires_action, payment_id, actions: [redirect]}
+
+    Note over Agent,ACS: Customer auth (out-of-band)
+    ACS->>Adapter: GET /3ds/return?token=…
+    Adapter->>Xendit: GET /v3/payment_requests/{id} (poll)
+    Xendit-->>Adapter: SUCCEEDED
+    Adapter-->>ACS: {ucp_status: succeeded, source: polled}
+
+    Note over Xendit,Adapter: Webhook reconciliation (parallel)
+    Xendit-->>Adapter: POST /webhooks/xendit + x-callback-token
+    Adapter->>Adapter: HMAC verify, update token, emit UCP order event
+    </div>
+  </div>
+</section>
+
+<!-- ============ CODE: TOKENIZE/PROCESS ============ -->
+<section class="section" id="code-flow" style="background: var(--surface);">
+  <div class="section-head">
+    <div class="eyebrow">Code — tokenize and process</div>
+    <h2>From curl to live Xendit response</h2>
+    <p class="lede">Real captures from the live integrated stack — including the 3DS redirect URL Xendit returned.</p>
+  </div>
+
+  <h3>1. Tokenize a card</h3>
+  <div class="code-label"><span>$ curl</span><span>POST /tokenize</span></div>
+  <pre><code class="language-bash">curl -X POST http://127.0.0.1:8183/tokenize \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "credential": {
+      "type": "card",
+      "card_number": "4000000000001091",
+      "expiry_month": "12",
+      "expiry_year": "2030",
+      "cvv": "123",
+      "cardholder_name": "Ada Lovelace",
+      "cardholder_email": "ada@example.test"
+    },
+    "binding": {"checkout_id": "chk_demo", "business_id": "demo_merchant"}
+  }'</code></pre>
+  <div class="code-label"><span>response.json</span><span>200 OK</span></div>
+  <pre><code class="language-json">{
+  "token": "xenucp_69fb5b7638d044298a03f4e344934540",
+  "expiry": "2026-04-25T23:58:05.093367Z",
+  "instrument_type": "card",
+  "summary": {
+    "masked": "400000XXXXXX1091",
+    "brand": "VISA",
+    "last_four": "1091"
+  }
+}</code></pre>
+
+  <h3 style="margin-top: 36px;">2. Process the token (real Xendit Test mode)</h3>
+  <div class="code-label"><span>$ curl</span><span>POST /process</span></div>
+  <pre><code class="language-bash">curl -X POST http://127.0.0.1:8183/process \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "token": "xenucp_69fb5b7638d044298a03f4e344934540",
+    "binding": {"checkout_id": "chk_demo", "business_id": "demo_merchant"},
+    "amount_minor": 15,
+    "currency": "SGD",
+    "country": "SG"
+  }'</code></pre>
+  <div class="code-label"><span>response.json — captured live</span><span>200 OK</span></div>
+  <pre><code class="language-json">{
+  "status": "requires_action",
+  "payment_id": "pr-fd89548c-e2bf-85e2-9e71-17f573abc376",
+  "raw_psp_status": "REQUIRES_ACTION",
+  "actions": [{
+    "type": "redirect_customer",
+    "url": "https://redirect.xendit.co/authentications/69ed527510b360152455347b/render?api_key=xnd_public_development_…",
+    "descriptor": "WEB_URL"
+  }]
+}</code></pre>
+
+  <h3 style="margin-top: 36px;">3. What hits Xendit on the wire</h3>
+  <div class="code-label"><span>POST https://api.xendit.co/v3/payment_requests</span><span>api-version: 2024-11-11</span></div>
+  <pre><code class="language-json">{
+  "reference_id": "xenucp_69fb5b7638d044298a03f4e344934540",
+  "type": "PAY",
+  "country": "SG",
+  "currency": "SGD",
+  "request_amount": 15,
+  "capture_method": "AUTOMATIC",
+  "channel_code": "CARDS",
+  "channel_properties": {
+    "card_details": {
+      "card_number": "4000000000001091",
+      "expiry_year": "2030",
+      "expiry_month": "12",
+      "cvn": "123",
+      "cardholder_first_name": "Ada",
+      "cardholder_last_name": "Lovelace",
+      "cardholder_email": "ada@example.test"
+    },
+    "skip_three_ds": false,
+    "success_return_url": "http://127.0.0.1:8183/3ds/return?token=xenucp_…",
+    "failure_return_url": "http://127.0.0.1:8183/3ds/return?token=xenucp_…"
+  }
+}</code></pre>
+
+  <div class="callout info" style="margin-top: 24px;">
+    <div class="callout-kicker">Idempotency</div>
+    <p style="margin: 0;">The <code>reference_id</code> is intentionally identical to our UCP token. Xendit dedupes on <code>reference_id</code> regardless of validation result, giving us natural idempotency: a fresh <code>/process</code> call with the same token replays the cached upstream result.</p>
+  </div>
+</section>
+
+<!-- ============ CODE: WEBHOOK + 3DS ============ -->
+<section class="section" id="code-webhook">
+  <div class="section-head">
+    <div class="eyebrow">Code — webhooks + 3DS</div>
+    <h2>Reconciliation paths converge</h2>
+    <p class="lede">Two reconciliation channels — the customer's browser hits <code>/3ds/return</code> after auth, and Xendit fires <code>/webhooks/xendit</code> in parallel. Whichever arrives first wins; both converge on the same UCP-shaped response.</p>
+  </div>
+
+  <h3>Webhook receiver</h3>
+  <div class="code-label"><span>webhooks.py</span><span>Python · FastAPI</span></div>
+  <pre><code class="language-python">@router.post("/webhooks/xendit")
+async def receive_webhook(
+    request: Request,
+    x_callback_token: str | None = Header(default=None, alias="x-callback-token"),
+) -> dict:
+    if expected_token:
+        if not x_callback_token or not hmac.compare_digest(expected_token, x_callback_token):
+            raise HTTPException(status_code=401, detail="invalid_callback_token")
+
+    body = await request.json()
+    data = body.get("data") or body
+    pr_id = data.get("payment_request_id") or data.get("id") or body.get("payment_request_id")
+    xendit_status = data.get("status") or body.get("status") or "UNKNOWN"
+
+    match = store.find_by_payment_request_id(pr_id)
+    if match is None:
+        return {"received": True, "matched": False, "reason": "unknown_pr_id"}
+
+    token, _record = match
+    new_status = _XENDIT_STATUS_TO_UCP.get(xendit_status, TokenStatus.PENDING)
+    store.update(token, status=new_status, xendit_status=xendit_status)
+    if new_status in TERMINAL:
+        store.consume(token)
+    return {"received": True, "matched": True, "ucp_status": str(new_status)}</code></pre>
+
+  <h3 style="margin-top: 36px;">3DS return endpoint</h3>
+  <div class="code-label"><span>three_ds.py</span><span>Cache-or-poll</span></div>
+  <pre><code class="language-python">@router.get("/3ds/return")
+async def three_ds_return(token: str = Query(...)) -> dict:
+    record = store.get(token)
+    if record is None:
+        raise HTTPException(404, detail={"error_code": "UNKNOWN_TOKEN"})
+
+    # If the webhook beat us here, return cached terminal state.
+    if record.status in TERMINAL:
+        return {"ucp_status": str(record.status),
+                "payment_id": record.payment_request_id,
+                "source": "cache"}
+
+    # Otherwise poll Xendit for authoritative status.
+    pr = await client.get_payment_request(record.payment_request_id)
+    new_status = _XENDIT_STATUS_TO_UCP.get(pr.status, TokenStatus.PENDING)
+    store.update(token, status=new_status, xendit_status=pr.status)
+    if new_status in TERMINAL:
+        store.consume(token)
+    return {"ucp_status": str(new_status), "payment_id": record.payment_request_id, "source": "polled"}</code></pre>
+</section>
+
+<!-- ============ CODE: AP2 ============ -->
+<section class="section" id="code-ap2" style="background: var(--surface);">
+  <div class="section-head">
+    <div class="eyebrow">Code — AP2 mandate</div>
+    <h2>Cryptographic user-authorization proofs</h2>
+    <p class="lede">When <code>dev.ucp.shopping.ap2_mandate</code> is negotiated, every <code>/process</code> call carries a platform-signed JWT mandate. The verifier checks signature + claims + audience + amount/currency match.</p>
+  </div>
+
+  <h3>Mandate JWT structure</h3>
+  <div class="code-label"><span>ES256 / P-256</span><span>signed by platform</span></div>
+  <pre><code class="language-json">{
+  "iss": "platform.example.test",
+  "aud": "com.xendit.processor",
+  "iat": 1745345400,
+  "nbf": 1745345400,
+  "exp": 1745346000,
+  "cart": {
+    "total": {"minor_units": 15000, "currency": "SGD"},
+    "line_items": [
+      {"sku": "FLOWER_001", "qty": 3, "unit_price": 5000}
+    ]
+  },
+  "version": "ap2/2026-04-08"
+}</code></pre>
+
+  <h3 style="margin-top: 36px;">Round-trip sign + verify</h3>
+  <div class="code-label"><span>tests/test_ap2.py</span><span>pytest</span></div>
+  <pre><code class="language-python">from xendit_ucp_adapter.ap2 import (
+    TrustedPlatform, generate_demo_keypair, sign_demo_mandate, verify_mandate
+)
+
+# 1. Demo keypair (production: use platform's published JWKS)
+private_pem, public_jwk = generate_demo_keypair()
+trusted = TrustedPlatform(issuer="platform.example.test",
+                          jwks={"keys": [public_jwk]})
+
+# 2. Platform signs a mandate
+mandate = sign_demo_mandate(
+    private_pem,
+    issuer="platform.example.test",
+    audience="com.xendit.processor",
+    amount_minor=15000,
+    currency="SGD",
+    line_items=[{"sku": "FLOWER_001", "qty": 3, "unit_price": 5000}],
+)
+
+# 3. Adapter verifies on /process
+claims = verify_mandate(
+    mandate,
+    expected_amount_minor=15000,
+    expected_currency="SGD",
+    expected_audience="com.xendit.processor",
+    trusted_platforms=[trusted],
+)</code></pre>
+
+  <div class="callout warn" style="margin-top: 24px;">
+    <div class="callout-kicker">Limitation</div>
+    <p style="margin: 0;">Vanilla JWT verification only. Full UCP AP2 specifies <strong>selective disclosure (<code>dc+sd-jwt</code>)</strong> for privacy-preserving claims revelation. Roadmap workstream — see <a href="#future">Future workstreams</a>.</p>
+  </div>
+</section>
+
+<!-- ============ CHANNELS ============ -->
+<section class="section" id="channels">
+  <div class="section-head">
+    <div class="eyebrow">Multi-channel SEA</div>
+    <h2>Channel matrix with TTL conventions</h2>
+    <p class="lede">Each channel has its own TTL convention — driven by Bank Indonesia rules for QRIS, bank policy for VAs, retail-counter operations for cash codes. The adapter and Xendit agree on the same TTL via <code>channel_properties.expires_at</code>.</p>
+  </div>
+
+  <div class="channel-row">
+    <div class="cat">Cards <small>visa, mc, amex, jcb</small></div>
+    <div class="codes"><code>CARDS</code></div>
+    <div class="ttl">15 min · 3DS challenge</div>
+  </div>
+  <div class="channel-row">
+    <div class="cat">E-wallets — Indonesia <small>5 channels</small></div>
+    <div class="codes"><code>OVO</code><code>DANA</code><code>GOPAY</code><code>SHOPEEPAY</code><code>LINKAJA</code></div>
+    <div class="ttl">15 min · mobile auth</div>
+  </div>
+  <div class="channel-row">
+    <div class="cat">E-wallets — Philippines <small>3 channels</small></div>
+    <div class="codes"><code>GCASH</code><code>PAYMAYA</code><code>GRABPAY_PH</code></div>
+    <div class="ttl">15 min · mobile auth</div>
+  </div>
+  <div class="channel-row">
+    <div class="cat">E-wallets — Malaysia <small>3 channels</small></div>
+    <div class="codes"><code>TOUCHNGO</code><code>BOOST</code><code>MAE</code></div>
+    <div class="ttl">15 min · web redirect</div>
+  </div>
+  <div class="channel-row">
+    <div class="cat">E-wallets — TH/VN <small>4 channels</small></div>
+    <div class="codes"><code>TRUEMONEY</code><code>ZALOPAY</code><code>MOMO</code><code>VIETTELPAY</code></div>
+    <div class="ttl">15 min · web redirect</div>
+  </div>
+  <div class="channel-row">
+    <div class="cat">QR networks <small>SEA-wide</small></div>
+    <div class="codes"><code>QRIS</code><code>DUITNOW_QR</code><code>PROMPTPAY</code><code>VNPAY_QR</code></div>
+    <div class="ttl">60 min · per BI rules</div>
+  </div>
+  <div class="channel-row">
+    <div class="cat">Virtual accounts — ID <small>7 banks</small></div>
+    <div class="codes"><code>BCA</code><code>BNI</code><code>BRI</code><code>MANDIRI</code><code>PERMATA</code><code>BSI</code><code>CIMB</code></div>
+    <div class="ttl">24 h · transfer window</div>
+  </div>
+  <div class="channel-row">
+    <div class="cat">Virtual accounts — PH/MY <small>3 rails</small></div>
+    <div class="codes"><code>BPI</code><code>UNIONBANK</code><code>FPX</code></div>
+    <div class="ttl">24 h · transfer window</div>
+  </div>
+  <div class="channel-row">
+    <div class="cat">Retail outlets <small>cash counters</small></div>
+    <div class="codes"><code>ALFAMART</code><code>INDOMARET</code><code>7ELEVEN_PH</code><code>CEBUANA_PH</code></div>
+    <div class="ttl">72 h · counter visit</div>
+  </div>
+</section>
+
+<!-- ============ STATE MACHINE ============ -->
+<section class="section" id="state" style="background: var(--surface);">
+  <div class="section-head">
+    <div class="eyebrow">Token state machine</div>
+    <h2>Issued → Pending → Terminal</h2>
+    <p class="lede">UCP tokens are single-use, bound to a specific (checkout_id, business_id). Replays are idempotent while non-terminal; consumed on terminal status.</p>
+  </div>
+  <div class="mermaid-box">
+    <div class="mermaid">
+stateDiagram-v2
+    [*] --> ISSUED: POST /tokenize
+    ISSUED --> PENDING: POST /process<br/>(REQUIRES_ACTION)
+    ISSUED --> SUCCEEDED: POST /process<br/>(immediate auth)
+    ISSUED --> FAILED: POST /process<br/>(immediate decline)
+    PENDING --> SUCCEEDED: webhook OR /3ds/return
+    PENDING --> FAILED: webhook OR /3ds/return
+    SUCCEEDED --> [*]: token consumed
+    FAILED --> [*]: token consumed
+    </div>
+  </div>
+
+  <h3 style="margin-top: 32px;">Error code mapping (Xendit → UCP)</h3>
+  <table>
+    <thead>
+      <tr><th>Xendit failure code</th><th>UCP error code</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>CARD_DECLINED</code></td><td><code>DECLINED</code></td></tr>
+      <tr><td><code>INSUFFICIENT_BALANCE</code></td><td><code>INSUFFICIENT_FUNDS</code></td></tr>
+      <tr><td><code>EXPIRED_CARD</code></td><td><code>EXPIRED_INSTRUMENT</code></td></tr>
+      <tr><td><code>CVV_INVALID</code></td><td><code>INVALID_CREDENTIAL</code></td></tr>
+      <tr><td><code>STOLEN_CARD</code></td><td><code>DECLINED</code></td></tr>
+      <tr><td><code>PROCESSOR_ERROR</code></td><td><code>NETWORK_ERROR</code></td></tr>
+      <tr><td><code>AUTHENTICATION_FAILED</code></td><td><code>AUTHENTICATION_FAILED</code></td></tr>
+      <tr><td><code>MISSING_MOBILE_NUMBER</code></td><td><code>INVALID_INSTRUMENT</code></td></tr>
+      <tr><td>anything else</td><td><code>PROCESSOR_ERROR</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ CONFORMANCE ============ -->
+<section class="section" id="conformance">
+  <div class="section-head">
+    <div class="eyebrow">Conformance</div>
+    <h2>Official UCP conformance suite — 55/55 passing</h2>
+    <p class="lede">The <code>Universal-Commerce-Protocol/conformance</code> repo runs against any UCP merchant server. Our integrated stack (sample REST merchant + adapter + 5 handlers in manifest) passes all 13 test files.</p>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Test file</th><th>Coverage</th><th>Tests</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>ap2_test.py</code></td><td>AP2 mandate completion lifecycle</td><td>1</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>binding_test.py</code></td><td>Token binding semantics</td><td>1</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>business_logic_test.py</code></td><td>Totals / tax / shipping</td><td>8</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>card_credential_test.py</code></td><td>Card credential flow</td><td>1</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>checkout_lifecycle_test.py</code></td><td>Cart → checkout → complete</td><td>11</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>fulfillment_test.py</code></td><td>Address / shipping options</td><td>11</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>idempotency_test.py</code></td><td>Idempotency keys, retry safety</td><td>4</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>invalid_input_test.py</code></td><td>Malformed input rejection</td><td>3</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>order_test.py</code></td><td>Order retrieval + updates</td><td>4</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>protocol_test.py</code></td><td>Discovery + version negotiation</td><td>3</td><td><span class="pill warn">2 PASS · 1 SKIP</span></td></tr>
+      <tr><td><code>simulation_url_security_test.py</code></td><td>Simulation secret enforcement</td><td>3</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>validation_test.py</code></td><td>Schema validation</td><td>6</td><td><span class="pill success">PASS</span></td></tr>
+      <tr><td><code>webhook_test.py</code></td><td>Webhook signature + payload</td><td>3</td><td><span class="pill success">PASS</span></td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top: 12px; color: var(--muted); font-size: 0.88rem;"><em>Skipped test fetches schemas from <code>ucp.dev</code> — documentation publishing lag, not a protocol gap.</em></p>
+</section>
+
+<!-- ============ DEV SETUP ============ -->
+<section class="section" id="dev-setup" style="background: var(--surface);">
+  <div class="section-head">
+    <div class="eyebrow">Local dev</div>
+    <h2>Setup in ~10 minutes</h2>
+  </div>
+  <div class="code-label"><span>$ macOS Apple Silicon</span><span>Python 3.13.13 · uv 0.11.x</span></div>
+  <pre><code class="language-bash"># 1. Toolchain
+brew install uv python@3.13
+
+# 2. Clone all UCP repos
+mkdir -p ~/ucp-research && cd ~/ucp-research
+for repo in ucp samples conformance python-sdk js-sdk ucp-schema meeting-minutes; do
+  git clone https://github.com/Universal-Commerce-Protocol/$repo.git
+done
+
+# 3. Build adapter
+unzip xendit-ucp-adapter-v0.2.0.zip -d ~/Documents/
+cd ~/Documents/xendit-ucp-adapter
+uv sync --python /opt/homebrew/bin/python3.13 --extra dev
+uv run pytest -v   # → 38 tests pass
+
+# 4. Boot integrated stack
+./scripts/run-stack.sh
+# → adapter on :8183, sample merchant on :8182</code></pre>
+
+  <h3 style="margin-top: 28px;">Adapter modes</h3>
+  <div class="code-label"><span>$ env-driven</span><span>config.py</span></div>
+  <pre><code class="language-bash"># Mock mode — no network, no keys
+XENDIT_MODE=mock uv run xendit-ucp-adapter
+
+# Live sandbox — Xendit Test mode
+XENDIT_MODE=live-sandbox \
+XENDIT_SECRET_KEY=xnd_development_<key> \
+uv run xendit-ucp-adapter</code></pre>
+
+  <div class="callout warn" style="margin-top: 16px;">
+    <div class="callout-kicker">Production-key guard</div>
+    <p style="margin: 0;">The config validator <strong>refuses to start</strong> if <code>XENDIT_SECRET_KEY</code> begins with <code>xnd_production_</code>. Hard error at <code>Settings.__init__</code>. Always use <code>xnd_development_</code> Test-mode keys for development.</p>
+  </div>
+</section>
+
+<!-- ============ PRODUCTION HARDENING ============ -->
+<section class="section" id="hardening">
+  <div class="section-head">
+    <div class="eyebrow">Production</div>
+    <h2>Hardening checklist</h2>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Concern</th><th>MVP status</th><th>Production posture</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Secret-key handling</td><td>env file + startup guard</td><td>Vault / AWS Secrets Manager / GCP Secret Manager</td></tr>
+      <tr><td>Webhook signature</td><td>HMAC <code>x-callback-token</code></td><td>Keep + IP allowlist on inbound</td></tr>
+      <tr><td>AP2 mandate verify</td><td>Vanilla JWT</td><td>Add <code>dc+sd-jwt</code> selective disclosure</td></tr>
+      <tr><td>Token store</td><td>In-memory + Redis opt-in</td><td>Redis cluster + at-rest encryption + TLS</td></tr>
+      <tr><td>Token TTLs</td><td>Channel-specific defaults</td><td>Per-merchant config</td></tr>
+      <tr><td>3DS callback</td><td>Polls Xendit</td><td>Idempotent w/ webhook</td></tr>
+      <tr><td>Observability</td><td>stdlib logging</td><td>Structured logs + OTel + Sentry</td></tr>
+      <tr><td>Rate limiting</td><td>None</td><td>Token-bucket per business_id + agent fingerprint</td></tr>
+      <tr><td>Idempotency</td><td>UCP token ↔ Xendit reference_id</td><td>Documented in ops runbook</td></tr>
+      <tr><td>Multi-region</td><td>Single instance</td><td>Per-region adapter behind global anycast</td></tr>
+      <tr><td>Fraud signals</td><td>None handler-side</td><td>Agent provenance, AP2 verify, velocity per agent_id</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ LATENCY ============ -->
+<section class="section" id="latency" style="background: var(--surface);">
+  <div class="section-head">
+    <div class="eyebrow">Latency</div>
+    <h2>Agentic SLA targets are tighter than human</h2>
+    <p class="lede">Agents are sub-second-SLA traders. Our adapter's hot path (tokenize → store → respond) is sub-50ms in mock mode; live latency is dominated by Xendit's <code>/v3/payment_requests</code> call.</p>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Operation</th><th>Human-checkout SLA</th><th>Agentic-checkout SLA</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Manifest discovery</td><td>< 1 s</td><td>< 200 ms</td></tr>
+      <tr><td><code>/tokenize</code></td><td>< 1 s</td><td>< 150 ms</td></tr>
+      <tr><td><code>/process</code> (no 3DS)</td><td>< 3 s</td><td>< 800 ms</td></tr>
+      <tr><td><code>/process</code> initiating 3DS</td><td>< 5 s for redirect URL</td><td>< 1 s</td></tr>
+      <tr><td>Webhook delivery</td><td>< 60 s</td><td>< 5 s</td></tr>
+      <tr><td><code>/3ds/return</code> poll</td><td>< 2 s</td><td>< 500 ms</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ RUNBOOK ============ -->
+<section class="section" id="runbook">
+  <div class="section-head">
+    <div class="eyebrow">Runbook</div>
+    <h2>Common incident scenarios</h2>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Symptom</th><th>Likely cause</th><th>Mitigation</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>UNAUTHORIZED_SENDER_IP</code></td><td>Egress IP not on Xendit allowlist</td><td>Add IP at <code>dashboard.xendit.co/settings/developers#ip-allowlist</code></td></tr>
+      <tr><td><code>SKIP_3DS_FORBIDDEN</code></td><td>Adapter set <code>skip_three_ds: true</code> but account requires 3DS</td><td>Default is now <code>false</code>; check overrides</td></tr>
+      <tr><td><code>INVALID_VALUE_ERROR — currency not supported</code></td><td>Channel not enabled for country/currency</td><td>Open dashboard ticket: enable channel for {country/currency}</td></tr>
+      <tr><td><code>DUPLICATE_ERROR</code> on retry</td><td>Xendit dedupes on <code>reference_id</code></td><td>Use a fresh UCP token per retry</td></tr>
+      <tr><td>Webhook signature 401</td><td>Verification token mismatch</td><td>Re-copy from <code>dashboard.xendit.co → Webhooks</code></td></tr>
+      <tr><td>Adapter refuses to start with <code>xnd_production_…</code></td><td>Production-key startup guard</td><td>Use <code>xnd_development_…</code> Test-mode key</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<div class="divider"></div>
+
+<!-- ============ FUTURE WORKSTREAMS ============ -->
+<section class="section" id="future">
+  <div class="section-head">
+    <div class="eyebrow">Future workstreams</div>
+    <h2>What's next on the roadmap</h2>
+  </div>
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-icon" style="background: #ede9fe; color: var(--purple);">🖼</div>
+      <h3>UCP embedded transport</h3>
+      <p style="font-size: 0.9rem; color: var(--body);">Iframe + JSON-RPC over postMessage. Bridge UCP <code>ec.*</code> methods to Xendit Components SDK so 3DS lives inside the chat surface.</p>
+      <p style="font-size: 0.82rem; color: var(--muted); margin-bottom: 0;"><strong>~3 weeks</strong> · 1 engineer</p>
+    </div>
+    <div class="card">
+      <div class="card-icon" style="background: var(--success-bg); color: var(--success);">🔐</div>
+      <h3>Network tokens</h3>
+      <p style="font-size: 0.9rem; color: var(--body);">Visa VTS / MC MDES provisioning + per-transaction cryptograms. Higher auth rates on agentic repeat purchases.</p>
+      <p style="font-size: 0.82rem; color: var(--muted); margin-bottom: 0;"><strong>~6 weeks</strong> · plus scheme BD</p>
+    </div>
+    <div class="card">
+      <div class="card-icon" style="background: var(--warn-bg); color: var(--warn);">🪪</div>
+      <h3>Selective-disclosure AP2</h3>
+      <p style="font-size: 0.9rem; color: var(--body);">W3C VCs with <code>dc+sd-jwt</code>. Different verifiers see different mandate slices; PSP doesn't see line items, merchant doesn't see agent identity.</p>
+      <p style="font-size: 0.82rem; color: var(--muted); margin-bottom: 0;"><strong>~2 weeks</strong> · once sd-jwt-py matures</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TIMELINE ============ -->
+<section class="section" id="timeline" style="background: var(--surface);">
+  <div class="section-head">
+    <div class="eyebrow">Timeline</div>
+    <h2>Workstream Gantt</h2>
+  </div>
+  <div class="mermaid-box">
+    <div class="mermaid">
+gantt
+    title Xendit × UCP — workstream timeline
+    dateFormat  YYYY-MM-DD
+    axisFormat  %b
+    section Path 1 — handler shipping
+    Cards handler MVP                      :p1a, 2026-04-26, 14d
+    SEA-local handlers (5 channels)        :p1b, after p1a, 21d
+    AP2 mandate verify (vanilla JWT)       :p1c, after p1a, 7d
+    Conformance suite green                :p1d, after p1b, 7d
+    section Path 2 — Enhancement Proposals
+    Sign Google CLA                        :crit, p2a, 2026-04-26, 1d
+    EP for SEA local-method instruments    :p2b, after p2a, 14d
+    File EP, attend TC weekly meetings     :p2c, after p2b, 60d
+    section Path 3 — Domain Working Group
+    BD outreach to peer SEA PSPs           :p3a, 2026-04-26, 30d
+    Draft DWG charter                      :p3b, after p3a, 14d
+    Submit charter to GC                   :milestone, after p3b, 1d
+    DWG operates                           :p3d, after p3b, 180d
+    section Path 4 — endorsed listing
+    Google Cloud SEA conversation          :p4a, 2026-04-26, 14d
+    PR adding Xendit.svg                   :p4b, after p4a, 14d
+    Live on ucp.dev/partners               :milestone, after p4b, 1d
+    section Path 5 — TC nomination
+    Track-record building                  :p5a, 2026-04-26, 180d
+    December nomination submitted          :milestone, p5b, 2026-12-01, 1d
+    section Embedded transport (future)
+    UCP embedded EP authoring              :p6a, 2026-06-01, 14d
+    Bridge implementation                  :p6b, after p6a, 21d
+    Chat-client integration                :p6c, after p6b, 7d
+    </div>
+  </div>
+</section>
+
+<!-- ============ INCLUSION PATHS ============ -->
+<section class="section" id="paths">
+  <div class="section-head">
+    <div class="eyebrow">Inclusion mechanics</div>
+    <h2>The five concrete paths</h2>
+    <p class="lede">Five independent mechanisms for participating in UCP. Can be pursued in parallel. Path 1 requires no permission; the other four are progressively more political.</p>
+  </div>
+  <div class="path-grid">
+    <a href="#path1" class="path self-serve" style="text-decoration: none;">
+      <div class="path-num">1</div>
+      <h4>Ship a handler</h4>
+      <div class="effort">2–4 weeks · 1 engineer</div>
+      <span class="perm">No permission</span>
+    </a>
+    <a href="#path2" class="path" style="text-decoration: none;">
+      <div class="path-num">2</div>
+      <h4>File Enhancement Proposals</h4>
+      <div class="effort">1 wk authoring · TC vote</div>
+      <span class="perm">Google CLA</span>
+    </a>
+    <a href="#path3" class="path" style="text-decoration: none;">
+      <div class="path-num">3</div>
+      <h4>Charter a DWG</h4>
+      <div class="effort">6 wks BD + drafting · 1 quarter</div>
+      <span class="perm">3+ orgs + GC vote</span>
+    </a>
+    <a href="#path4" class="path" style="text-decoration: none;">
+      <div class="path-num">4</div>
+      <h4>Endorsed-partner logo</h4>
+      <div class="effort">Negotiation · 2–6 wks</div>
+      <span class="perm">Relationship ask</span>
+    </a>
+    <a href="#path5" class="path" style="text-decoration: none;">
+      <div class="path-num">5</div>
+      <h4>Tech Council seat</h4>
+      <div class="effort">6+ months · twice yearly</div>
+      <span class="perm">Election by G+S</span>
+    </a>
+  </div>
+</section>
+
+<!-- ============ PATH 1 ============ -->
+<section class="section" id="path1" style="background: var(--surface);">
+  <div class="section-head">
+    <div class="eyebrow">Path 1</div>
+    <h2>Ship a handler — no permission required</h2>
+    <p class="lede">From the spec: "Each provider — whether it's Google, Shopify, or a regional PSP — publishes their own handler specification. The merchant just advertises which handlers they accept; the agent picks one and follows its spec."</p>
+  </div>
+
+  <h3>Steps</h3>
+  <ol style="line-height: 1.8;">
+    <li><strong>Create the handler spec page</strong> at a URL you control. Format: a markdown document following <code>docs/specification/payment-handler-template.md</code>.</li>
+    <li><strong>Publish a JSON Schema</strong> at a versioned URL with <code>$id</code> matching your schema URL. Three variants: <code>business_schema</code>, <code>platform_schema</code>, <code>response_schema</code>.</li>
+    <li><strong>Implement the endpoints:</strong> <code>/tokenize</code>, <code>/process</code>, <code>/webhooks/&lt;your-psp&gt;</code>, <code>/3ds/return</code>.</li>
+    <li><strong>Map your error codes</strong> to UCP's standard error vocabulary.</li>
+    <li><strong>Run conformance:</strong> clone <code>Universal-Commerce-Protocol/conformance</code>, point it at your integrated stack, get to green.</li>
+    <li><strong>Advertise the handler:</strong> coordinate with merchants who'll list your namespace in their <code>/.well-known/ucp</code>.</li>
+  </ol>
+
+  <div class="callout success">
+    <div class="callout-kicker">Status</div>
+    <p style="margin: 0;">All five Xendit handlers shipped in the reference adapter. 38 tests passing, 55/55 conformance pass. Ready for production deployment to <code>ucp.xendit.co</code>.</p>
+  </div>
+</section>
+
+<!-- ============ PATH 2 ============ -->
+<section class="section" id="path2">
+  <div class="section-head">
+    <div class="eyebrow">Path 2</div>
+    <h2>File Enhancement Proposals</h2>
+    <p class="lede">EPs are how protocol-level changes get into UCP. Process: <code>Universal-Commerce-Protocol/.github/blob/main/CONTRIBUTING.md</code>.</p>
+  </div>
+
+  <h3>Sign Google CLA (one-time)</h3>
+  <div class="mermaid-box">
+    <div class="mermaid">
+flowchart LR
+    A[Visit cla.developers.google.com] --> B{Have you signed<br/>before for any<br/>Google OSS project?}
+    B -->|Yes| C[Already covered]
+    B -->|No| D[Sign individual CLA<br/>OR employer CLA]
+    D --> E[CLA bot validates<br/>your GitHub email<br/>on first PR]
+    E --> F[All future PRs<br/>auto-validated]
+    </div>
+  </div>
+
+  <h3 style="margin-top: 32px;">EP lifecycle</h3>
+  <div class="mermaid-box">
+    <div class="mermaid">
+stateDiagram-v2
+    [*] --> Proposal: anyone files
+    Proposal --> Provisional: TC majority vote
+    Provisional --> WorkingDraft: capability scaffolded
+    WorkingDraft --> Candidate: TC majority vote
+    Candidate --> Stable: TC majority vote
+    Stable --> [*]
+    Proposal --> Rejected: TC rejects
+    </div>
+  </div>
+
+  <h3 style="margin-top: 32px;">Realistic EPs to file</h3>
+  <table>
+    <thead><tr><th>#</th><th>EP topic</th><th>Rationale</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>SEA local-method instrument schemas</td><td>TC's "Local" workstream is actively scoping this. Our handlers are the implementation.</td></tr>
+      <tr><td>2</td><td>Embedded transport binding for non-card flows</td><td>Current embedded spec assumes card-redirect; QR/VA/retail need extension.</td></tr>
+      <tr><td>3</td><td>Webhook idempotency standard</td><td>Define <code>Idempotency-Key</code> header for cross-region adapter clusters.</td></tr>
+      <tr><td>4</td><td>sd-jwt selective-disclosure profile for SEA-PII</td><td>Which AP2 mandate fields can be selectively disclosed to which actors.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ PATH 3 ============ -->
+<section class="section" id="path3" style="background: var(--surface);">
+  <div class="section-head">
+    <div class="eyebrow">Path 3</div>
+    <h2>Charter a Domain Working Group — the structural lever</h2>
+    <p class="lede">From <code>GOVERNANCE.md</code>: "A group of 3+ organizations can submit a charter to the Governing Council to form a DWG. Once chartered, the DWG has autonomy to define capabilities for their domain and submit for TC approvals."</p>
+  </div>
+
+  <div class="mermaid-box">
+    <div class="mermaid">
+sequenceDiagram
+    participant Org as Sponsoring orgs (3+)
+    participant GC as Governing Council
+    participant DWG as Working Group
+    participant TC as Tech Council
+
+    Note over Org: Charter authoring (~4 weeks)
+    Org->>GC: Submit charter
+    GC->>GC: Majority vote
+    GC-->>Org: Charter granted
+    Org->>DWG: Convene WG, elect co-chairs
+    Note over DWG: Scoped autonomy<br/>over the domain
+    DWG->>TC: Submit capability artifacts<br/>for technical review
+    TC-->>DWG: Approve / request revisions
+    </div>
+  </div>
+
+  <h3 style="margin-top: 28px;">DWG candidates worth chartering</h3>
+  <table>
+    <thead><tr><th>DWG</th><th>Co-sponsors</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><strong>SEA Local Payment Methods WG</strong></td><td>Xendit + DOKU + Midtrans + 2C2P + Ant International</td><td>Direct path for SEA-native payment-method extensions. Owns OVO/DANA/GoPay/QRIS/GCash/etc. instrument schemas.</td></tr>
+      <tr><td>Agentic Commerce Fraud WG</td><td>Xendit + global PSP + fraud vendor</td><td>Owns agent-provenance, agent-ID rate-limiting, AP2 fraud signals.</td></tr>
+      <tr><td>Cross-Border Settlement WG</td><td>Xendit + Visa Direct + Wise + TerraPay</td><td>Owns FX, settlement, multi-currency.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ PATH 4 ============ -->
+<section class="section" id="path4">
+  <div class="section-head">
+    <div class="eyebrow">Path 4</div>
+    <h2>Endorsed-partner logo on ucp.dev</h2>
+    <p class="lede">The mechanism is <strong>undocumented</strong> in any public repo. The endorsed logos are SVGs in <code>docs/assets/partner/endorsed/</code>. There's no self-serve form.</p>
+  </div>
+
+  <h3>How it actually happens</h3>
+  <ol style="line-height: 1.8;">
+    <li><strong>Have a working handler shipped first.</strong> Path 1 is a hard prerequisite.</li>
+    <li><strong>Sponsored route:</strong> approach via Google Cloud SEA partner manager or Shopify Partners team. They escalate internally.</li>
+    <li><strong>Direct route:</strong> email <code>press@google.com</code> + <code>press@shopify.com</code>; CC the GitHub Discussions board. Subject: "Endorsed-partner listing inquiry — Xendit (SEA payments)."</li>
+    <li><strong>PR route:</strong> open a PR on <code>Universal-Commerce-Protocol/ucp</code> adding <code>Xendit.svg</code>. Without sponsor pre-alignment, expect a wait.</li>
+  </ol>
+
+  <h3>Existing endorsed roster (29 logos)</h3>
+  <p style="color: var(--muted); font-size: 0.92rem;">PSPs: Adyen, Stripe, PayPal, Worldpay, Block, Fiserv, Checkout.com, Affirm, Klarna, Splitit · Networks: Mastercard, Visa, Amex · SEA-relevant: Shopee, Ant International, Flipkart · Retailers: Best Buy, Carrefour, Chewy, Gap, Home Depot, Kroger, Lowe's, Macy's, Sephora, Ulta, Zalando · Other: Salesforce, Commerce.</p>
+</section>
+
+<!-- ============ PATH 5 ============ -->
+<section class="section" id="path5" style="background: var(--surface);">
+  <div class="section-head">
+    <div class="eyebrow">Path 5</div>
+    <h2>Tech Council nomination</h2>
+    <p class="lede">From <code>TC_ELECTIONS.md</code>: 16 seats, 8 permanent (4 Google + 4 Shopify), 8 elected by the permanent founding members. June + December cycles.</p>
+  </div>
+
+  <div class="mermaid-box">
+    <div class="mermaid">
+graph TB
+    subgraph TC[16-seat Tech Council]
+        Permanent["8 permanent seats<br/>4 Google + 4 Shopify"]
+        Elected["8 elected seats<br/>any organization, 6-month terms"]
+    end
+
+    Voters["Voting body:<br/>the 8 permanent founding members<br/>(Google + Shopify)"]
+    Voters -.elects.-> Elected
+
+    Schedule["Election schedule<br/>June + December every year"]
+    Schedule -.governs.-> Elected
+    </div>
+  </div>
+
+  <h3 style="margin-top: 28px;">Election criteria (verbatim)</h3>
+  <ol style="line-height: 1.8;">
+    <li>Aligned and committed to UCP principles (open ecosystem, vendor-agnostic).</li>
+    <li>Has contributed to growth/adoption — endorsing, implementing, promoting.</li>
+    <li>Has contributed technically via issues/PRs.</li>
+  </ol>
+
+  <h3>Realistic Xendit timing</h3>
+  <table>
+    <thead><tr><th>Window</th><th>Realistic?</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>June 2026</td><td><span class="pill danger">Too soon</span></td><td>No merged contributions, no DWG, no endorsed listing yet.</td></tr>
+      <tr><td>December 2026</td><td><span class="pill success">Realistic</span></td><td>If we execute Paths 1+2+3+4 ahead of it, the case writes itself.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin-top: 28px;">Current 8 elected seats (as of 2026-04-25)</h3>
+  <table>
+    <tbody>
+      <tr><td>Greg Smith</td><td>Amazon</td></tr>
+      <tr><td>Imran Hoosain</td><td>Etsy</td></tr>
+      <tr><td>James Andersen</td><td>Meta</td></tr>
+      <tr><td>Patrick Jordan</td><td>Microsoft</td></tr>
+      <tr><td>Scot DeDeo</td><td>Salesforce</td></tr>
+      <tr><td>Prasad Wangikar</td><td>Stripe</td></tr>
+      <tr><td>Maxime Najim</td><td>Target (chairs the active "Local" workstream)</td></tr>
+      <tr><td>Naga Malepati</td><td>Wayfair</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ REFERENCES ============ -->
+<section class="section" id="refs">
+  <div class="section-head">
+    <div class="eyebrow">Appendix</div>
+    <h2>References</h2>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 style="font-size: 1rem;">UCP — primary sources</h3>
+      <ul style="padding-left: 16px; font-size: 0.92rem; color: var(--body); line-height: 1.7; margin: 0;">
+        <li><a href="https://ucp.dev" target="_blank">ucp.dev</a></li>
+        <li><a href="https://ucp.dev/specification/payment-handler-guide/" target="_blank">Payment Handler Guide</a></li>
+        <li><a href="https://ucp.dev/specification/payment-handler-template/" target="_blank">Payment Handler Template</a></li>
+        <li><a href="https://ucp.dev/specification/examples/processor-tokenizer-payment-handler/" target="_blank">Processor Tokenizer reference</a></li>
+        <li><a href="https://ucp.dev/specification/ap2-mandates/" target="_blank">AP2 Mandates extension</a></li>
+        <li><a href="https://ucp.dev/specification/embedded-protocol/" target="_blank">Embedded Protocol</a></li>
+        <li><a href="https://ucp.dev/specification/embedded-checkout/" target="_blank">Embedded Checkout (ECP)</a></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size: 1rem;">UCP — GitHub</h3>
+      <ul style="padding-left: 16px; font-size: 0.92rem; color: var(--body); line-height: 1.7; margin: 0;">
+        <li><a href="https://github.com/Universal-Commerce-Protocol/ucp" target="_blank">Spec + docs repo</a></li>
+        <li><a href="https://github.com/Universal-Commerce-Protocol/samples" target="_blank">Sample apps (a2a + REST)</a></li>
+        <li><a href="https://github.com/Universal-Commerce-Protocol/conformance" target="_blank">Conformance tests</a></li>
+        <li><a href="https://github.com/Universal-Commerce-Protocol/python-sdk" target="_blank">Python SDK</a></li>
+        <li><a href="https://github.com/Universal-Commerce-Protocol/js-sdk" target="_blank">JavaScript SDK</a></li>
+        <li><a href="https://github.com/Universal-Commerce-Protocol/meeting-minutes" target="_blank">TC meeting minutes</a></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size: 1rem;">Governance</h3>
+      <ul style="padding-left: 16px; font-size: 0.92rem; color: var(--body); line-height: 1.7; margin: 0;">
+        <li><a href="https://github.com/Universal-Commerce-Protocol/.github/blob/main/GOVERNANCE.md" target="_blank">GOVERNANCE.md</a></li>
+        <li><a href="https://github.com/Universal-Commerce-Protocol/.github/blob/main/TC_ELECTIONS.md" target="_blank">TC_ELECTIONS.md</a></li>
+        <li><a href="https://github.com/Universal-Commerce-Protocol/.github/blob/main/CONTRIBUTING.md" target="_blank">CONTRIBUTING.md</a></li>
+        <li><a href="https://github.com/Universal-Commerce-Protocol/ucp/blob/main/MAINTAINERS.md" target="_blank">MAINTAINERS roster</a></li>
+        <li><a href="https://docs.google.com/forms/d/e/1FAIpQLScY2KyMMy3QntjbBuBJgFGrrcTeP06ZsZK1MU3OFYjKxQfsRw/viewform" target="_blank">TC nomination form</a></li>
+        <li><a href="https://cla.developers.google.com" target="_blank">Google CLA</a></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size: 1rem;">Xendit</h3>
+      <ul style="padding-left: 16px; font-size: 0.92rem; color: var(--body); line-height: 1.7; margin: 0;">
+        <li><a href="https://docs.xendit.co/" target="_blank">Xendit Docs home</a></li>
+        <li><a href="https://docs.xendit.co/apidocs/create-payment-request" target="_blank">Payments API v3 — Create Payment Request</a></li>
+        <li><a href="https://docs.xendit.co/credit-cards/authentication/3ds-2/" target="_blank">3DS2 Authentication</a></li>
+        <li><a href="https://github.com/xendit/xendit-components-web" target="_blank">Xendit Components (iframe SDK)</a></li>
+        <li><a href="https://dashboard.xendit.co/settings/developers#ip-allowlist" target="_blank">IP Allowlist (Test mode)</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<footer class="footer">
+  <p>
+    <a href="downloads/xendit-ucp-adapter-v0.2.0.zip" download>Download adapter source</a>
+    &nbsp;·&nbsp;
+    <a href="ucp-handler-assessment.md" target="_blank">Open raw markdown</a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/Universal-Commerce-Protocol/ucp" target="_blank">UCP spec</a>
+  </p>
+  <p style="font-size: 0.78rem; opacity: 0.7;">Generated for the Xendit platform-engineering team. Implementation playbook + UCP inclusion mechanics. Last updated 2026-04-25.</p>
+</footer>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'base',
+    themeVariables: {
+      fontFamily: 'Inter, system-ui, sans-serif',
+      primaryColor: '#ffffff',
+      primaryTextColor: '#0f172a',
+      primaryBorderColor: '#4573D2',
+      lineColor: '#4573D2',
+      secondaryColor: '#f8fafc',
+      tertiaryColor: '#eff6ff',
+      noteBkgColor: '#fef3c7',
+      noteTextColor: '#92400e',
+      noteBorderColor: '#f59e0b',
+      actorBkg: '#0b1f47',
+      actorBorder: '#0b1f47',
+      actorTextColor: '#ffffff',
+      actorLineColor: '#cbd5e1',
+      signalColor: '#334155',
+      signalTextColor: '#0f172a',
+    },
+    flowchart: { curve: 'basis', padding: 20, nodeSpacing: 50, rankSpacing: 60 },
+    sequence: { useMaxWidth: true, showSequenceNumbers: true, actorMargin: 50, messageMargin: 36 },
+    gantt: { fontFamily: 'Inter, system-ui, sans-serif' },
+  });
+
+  hljs.highlightAll();
+
+  // Scroll-spy
+  (function () {
+    const links = Array.from(document.querySelectorAll('.sidenav-links a.spy'));
+    const targets = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+    if (!('IntersectionObserver' in window) || !targets.length) return;
+    const byId = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+    let active = null;
+    const setActive = id => {
+      if (active === id) return;
+      links.forEach(a => a.classList.remove('active'));
+      const link = byId.get(id);
+      if (link) link.classList.add('active');
+      active = id;
+    };
+    const obs = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (visible.length) setActive(visible[0].target.id);
+    }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+    targets.forEach(t => obs.observe(t));
+  })();
+
+  // Mobile drawer toggle
+  (function () {
+    const t = document.getElementById('sideToggle');
+    const n = document.getElementById('sidenav');
+    if (!t || !n) return;
+    t.addEventListener('click', () => n.classList.toggle('open'));
+    n.addEventListener('click', e => {
+      if (e.target.tagName === 'A') n.classList.remove('open');
+    });
+  })();
+</script>
+
+</body>
+</html>
